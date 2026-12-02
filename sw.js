@@ -1,5 +1,5 @@
 // 연강 내비 서비스 워커: 앱 파일을 저장해 두고, 인터넷이 없을 때 저장본으로 열어 줌
-var CACHE = "yeongang-navi-v8";
+var CACHE = "yeongang-navi-v9";
 var FILES = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", function (e) {

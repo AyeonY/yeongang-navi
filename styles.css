@@ -208,10 +208,6 @@ button, input, select { font: inherit; color: inherit; }
 .mini.link { color: var(--blue); text-decoration: none; display: inline-flex; align-items: center; font-weight: 700; }
 .hint { flex-basis: 100%; font-size: 12px; color: var(--muted); }
 .hint b { color: var(--ink); font-weight: 600; word-break: break-all; }
-html.big body { font-size: 18px; }
-html.big .trip .info, html.big .s-s, html.big .route-card .stops, html.big .class-row .p, html.big .rest-row .p, html.big .note, html.big .hint, html.big .tag, html.big .meta { font-size: 15px; }
-html.big .hero .class-name { font-size: 30px; }
-html.big .sec-head h3 { font-size: 17px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-grid .full { grid-column: 1 / -1; }
 .error { color: var(--bad); font-size: 13px; margin: 0; min-height: 1em; }
@@ -245,3 +241,18 @@ html.big .sec-head h3 { font-size: 17px; }
 .foot-note { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* 통학버스 한 줄 목록 */
+.bus-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bus-line { border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--glass-line); overflow: hidden; }
+.bus-line.mine { background: var(--peri-soft); border-color: var(--peri); }
+.bus-line-head { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.bus-line-head .time { font-family: var(--font-display); font-size: 20px; font-weight: 500; flex-shrink: 0; }
+.bus-line-head .name { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bus-line.open .bus-line-head .name { white-space: normal; }
+.bus-line-head .chev { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.bus-line.open .chev { transform: rotate(180deg); }
+.bus-line-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+.bus-line-body .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.bus-line-body .stops { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.btn.fold { width: 100%; }

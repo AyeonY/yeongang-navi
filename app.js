@@ -73,8 +73,8 @@
   var state = {
     timetable: load("mnu_timetable", null) || withIds(SAMPLE_TIMETABLE),
     trips: JSON.parse(JSON.stringify(TRIPS_DEFAULT)),
-    settings: Object.assign({ mode: firstMode(), day: 1, min: 470, big: false, loc: "auto", myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
-    busArea: null, editingTrip: null, ttDay: "all", busDir: null,
+    settings: Object.assign({ mode: firstMode(), day: 1, min: 470, loc: "auto", myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
+    busArea: null, ttDay: null, busDir: null, openTrip: null, showOthers: false,
     campus: Object.assign({}, CAMPUS, load("mnu_campus", {})),
     geo: { status: "idle", dist: null },
     tab: "today", stepsDone: {}, arrived: null, editingId: null, editingRoute: null
@@ -234,8 +234,6 @@
     el("demoDay").value = String(state.settings.day);
     el("demoTime").value = fmt(state.settings.min);
 
-    document.documentElement.classList.toggle("big", !!state.settings.big);
-    el("bigBtn").setAttribute("aria-pressed", String(!!state.settings.big));
     var g = state.geo, dot = el("locDot"), txt = el("locText"), sub = el("locSub"), msg = el("locMsg");
     dot.className = "loc-dot";
     el("locSave").hidden = !(g.status === "on" || g.status === "off");
@@ -475,7 +473,7 @@
   }
 
   function renderTimetable() {
-    var v = el("view-timetable"), n = now(), sel = state.ttDay, h = ['<h2 class="view-title">내 시간표</h2>'];
+    var v = el("view-timetable"), n = now(), sel = state.ttDay !== null ? state.ttDay : (isWeekday(n.day) ? n.day : "all"), h = ['<h2 class="view-title">내 시간표</h2>'];
     // 상단 메뉴: 전체 / 월~금
     h.push('<div class="seg subtabs" role="group" aria-label="요일 선택" style="grid-template-columns:repeat(6,1fr)">' +
       ["all", 1, 2, 3, 4, 5].map(function (d) {
@@ -541,16 +539,21 @@
   /* =========================================================
      9. 통학버스
      ========================================================= */
-  function tripRow(t, n) {
-    var mine = isMine(t);
+  // 한 줄 목록: 시각 | 정류장. 누르면 요일·대수·경유 정류장·여기서 타요가 펼쳐짐
+  function tripLine(t, n) {
+    var mine = isMine(t), open = state.openTrip === t.id;
     var past = isWeekday(n.day) && runsOn(t, n.day) && toMin(depOn(t, n.day)) < n.min;
-    var pick = mine
-      ? '<span class="tag blue">' + (t.dir === "in" ? "내 승차 지점" : "내 하차 지점") + "</span>"
-      : '<button type="button" class="mini pick" data-tmine="' + t.id + '">' + (t.dir === "in" ? "여기서 타요" : "여기서 내려요") + "</button>";
-    return '<div class="route-card' + (mine ? " mine" : "") + '">' +
-      '<div class="top"><b>' + esc(t.place) + (t.dir === "out" ? "행" : "") + '</b><span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + "</span></div>" +
-      '<div class="row"><span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") + '<span class="pick-slot">' + pick + "</span></div>" +
-      '<details class="stops"><summary>경유 정류장 ' + t.stops.length + "곳</summary>" + esc(t.stops.join(" → ")) + "</details></div>";
+    var h = '<li class="bus-line' + (mine ? " mine" : "") + (open ? " open" : "") + '">' +
+      '<button type="button" class="bus-line-head" data-topen="' + t.id + '" aria-expanded="' + open + '">' +
+      '<span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + '</span><span class="name">' + esc(t.place) + (t.dir === "out" ? "행" : "") + "</span>" +
+      (mine ? '<span class="tag blue">' + (t.dir === "in" ? "내 승차" : "내 하차") + "</span>" : "") +
+      '<svg class="chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>';
+    if (open) {
+      h += '<div class="bus-line-body"><div class="row"><span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") +
+        (mine ? "" : '<span class="pick-slot"><button type="button" class="mini pick" data-tmine="' + t.id + '">' + (t.dir === "in" ? "여기서 타요" : "여기서 내려요") + "</button></span>") + "</div>" +
+        '<p class="stops">경유 ' + t.stops.length + "곳 · " + esc(t.stops.join(" → ")) + "</p></div>";
+    }
+    return h + "</li>";
   }
 
   function renderBus() {
@@ -562,21 +565,40 @@
         return '<button type="button" data-busdir="' + x[0] + '" aria-pressed="' + (dir === x[0]) + '"><b>' + x[1] + "</b><small>" + x[2] + "</small></button>";
       }).join("") + "</div>");
     h.push('<div class="seg" role="group" aria-label="지역 선택" style="grid-template-columns:repeat(3,1fr)">' + AREAS.map(function (a) { return '<button type="button" data-area="' + a + '" aria-pressed="' + (a === area) + '">' + a + "</button>"; }).join("") + "</div>");
-    var list = tripsFor(area, dir);
+
+    var list = tripsFor(area, dir), mineList = list.filter(isMine), others = list.filter(function (t) { return !isMine(t); });
+    var otherPlaces = others.map(function (t) { return t.place; }).filter(function (p, i, a) { return a.indexOf(p) === i; }).length;
+    var label = dir === "in" ? "승차" : "하차";
     h.push('<article class="card glass"><div class="sec-head"><h3>' + (dir === "in" ? "등교 · 도림캠퍼스행" : "하교 · 도림캠퍼스 출발") + "</h3><small>" + list.length + "개 출발</small></div>");
-    if (list.length) list.forEach(function (t) { h.push(tripRow(t, n)); });
-    else h.push('<p class="tip">' + esc(area) + " " + (dir === "in" ? "등교" : "하교") + " 버스가 없어요.</p>");
+    if (!list.length) h.push('<p class="tip">' + esc(area) + " " + (dir === "in" ? "등교" : "하교") + " 버스가 없어요.</p>");
+    else if (mineList.length) {
+      h.push('<p class="note">내 ' + label + " 지점</p><ul class=\"bus-list\">" + mineList.map(function (t) { return tripLine(t, n); }).join("") + "</ul>");
+      if (others.length) {
+        h.push('<button type="button" class="btn ghost sm fold" id="toggleOthers" aria-expanded="' + state.showOthers + '">' + (state.showOthers ? "다른 " + label + " 지점 접기" : "다른 " + label + " 지점 " + otherPlaces + "곳 보기") + "</button>");
+        if (state.showOthers) h.push('<ul class="bus-list">' + others.map(function (t) { return tripLine(t, n); }).join("") + "</ul>");
+      }
+    } else {
+      h.push('<p class="note">버스를 눌러 \'' + (dir === "in" ? "여기서 타요" : "여기서 내려요") + "'를 고르면 그 정류장이 맨 위에 보여요.</p>");
+      h.push('<ul class="bus-list">' + list.map(function (t) { return tripLine(t, n); }).join("") + "</ul>");
+    }
     h.push("</article>");
-    h.push('<p class="note">' + esc(BUS_BASIS) + " · 문의 학생지원과 061-450-2033</p>");
     v.innerHTML = h.join("");
 
-    v.querySelectorAll("[data-busdir]").forEach(function (b) { b.addEventListener("click", function () { state.busDir = b.getAttribute("data-busdir"); state.editingTrip = null; renderBus(); }); });
-    v.querySelectorAll("[data-area]").forEach(function (b) { b.addEventListener("click", function () { state.busArea = b.getAttribute("data-area"); state.editingTrip = null; renderBus(); }); });
+    v.querySelectorAll("[data-busdir]").forEach(function (b) { b.addEventListener("click", function () { state.busDir = b.getAttribute("data-busdir"); state.openTrip = null; state.showOthers = false; renderBus(); }); });
+    v.querySelectorAll("[data-area]").forEach(function (b) { b.addEventListener("click", function () { state.busArea = b.getAttribute("data-area"); state.openTrip = null; state.showOthers = false; renderBus(); }); });
+    v.querySelectorAll("[data-topen]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-topen"); state.openTrip = state.openTrip === id ? null : id; renderBus();
+        var again = v.querySelector('[data-topen="' + id + '"]'); if (again) again.focus();
+      });
+    });
+    if (el("toggleOthers")) el("toggleOthers").addEventListener("click", function () { state.showOthers = !state.showOthers; renderBus(); });
     v.querySelectorAll("[data-tmine]").forEach(function (b) {
       b.addEventListener("click", function () {
         var t = tripById(b.getAttribute("data-tmine"));
         state.settings.myArea = t.area;
         if (t.dir === "in") state.settings.myBoard = t.place; else state.settings.myDest = t.place;
+        state.showOthers = false; state.openTrip = null;
         saveSettings(); toast(t.dir === "in" ? "승차 지점을 ‘" + t.place + "’로 정했어요." : "하차 지점을 ‘" + t.place + "’로 정했어요."); render();
       });
     });
@@ -620,7 +642,6 @@
     if (state.tab !== "today") location.hash = "today";
   });
   el("locGet").addEventListener("click", requestGeo);
-  el("bigBtn").addEventListener("click", function () { state.settings.big = !state.settings.big; saveSettings(); render(); });
   el("locClear").addEventListener("click", function () { state.settings.useGeo = false; state.geo = { status: "idle" }; saveSettings(); render(); });
   el("locSave").addEventListener("click", function () {
     if (state.geo.lat == null) return;
