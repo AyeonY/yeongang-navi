@@ -86,7 +86,7 @@
   var state = {
     timetable: load("mnu_timetable", null) || withIds(SAMPLE_TIMETABLE),
     trips: JSON.parse(JSON.stringify(TRIPS_DEFAULT)),
-    settings: Object.assign({ mode: firstMode(), day: 1, min: 470, loc: "auto", myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
+    settings: Object.assign({ mode: firstMode(), day: 1, min: 470, myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
     busArea: null, ttDay: null, busDir: null, showOthers: false,
     campus: Object.assign({}, CAMPUS, load("mnu_campus", {})),
     geo: { status: "idle", dist: null },
@@ -196,7 +196,7 @@
       else if (state.settings.useGeo && state.geo.status === "on") auto = "STOP";
     }
     if (state.settings.useGeo && state.geo.status === "off" && !current) auto = "bus";
-    var loc = state.settings.loc === "auto" ? auto : state.settings.loc;
+    var loc = auto;
     if (offset > 0) loc = "bus";
     return { current: current, next: next, prev: prev, offset: offset, origin: loc, auto: auto, todayDone: offset > 0 && today.length > 0 && !current };
   }
@@ -258,7 +258,7 @@
     else if (g.status === "loading") { txt.textContent = "확인 중"; sub.textContent = "위치를 확인하고 있어요"; }
     else if (g.status === "on") { dot.className += " on"; txt.textContent = "캠퍼스 안"; sub.textContent = "캠퍼스 중심에서 약 " + g.dist.toFixed(1) + "km"; msg.textContent = "캠퍼스 안에 있어요. 직전 수업이 없으면 목포대정류소에서 출발한다고 보고 계산해요."; }
     else if (g.status === "off") { dot.className += " off"; txt.textContent = g.dist.toFixed(1) + "km"; sub.textContent = "캠퍼스까지 직선 약 " + g.dist.toFixed(1) + "km"; msg.textContent = "캠퍼스 밖에 있어요. 통학버스를 타는 것으로 계산해요. 실제로 캠퍼스 안인데 이렇게 보이면 '지금 위치를 캠퍼스로 저장'을 눌러 보정하세요."; }
-    else { dot.className += " err"; txt.textContent = "위치 꺼짐"; sub.textContent = g.message || "위치를 가져오지 못했어요"; msg.textContent = (g.message || "") + " 출발지는 '오늘' 화면에서 직접 고를 수 있어요."; }
+    else { dot.className += " err"; txt.textContent = "위치 꺼짐"; sub.textContent = g.message || "위치를 가져오지 못했어요"; msg.textContent = (g.message || "") + " 출발지는 시간표로 정해요."; }
   }
 
   function requestGeo() {
@@ -282,16 +282,6 @@
   /* =========================================================
      6. 오늘
      ========================================================= */
-  function originOptions(ctx) {
-    var cur = state.settings.loc;
-    var autoName = ctx.auto === "bus" ? "통학버스 이용" : ctx.auto === "STOP" ? "목포대정류소" : bName(ctx.auto);
-    var o = ['<option value="auto"' + (cur === "auto" ? " selected" : "") + ">자동: " + esc(autoName) + "</option>",
-      '<option value="bus"' + (cur === "bus" ? " selected" : "") + ">통학버스 타고 등교</option>",
-      '<option value="STOP"' + (cur === "STOP" ? " selected" : "") + ">목포대정류소에서 출발</option>"];
-    BLD_ORDER.forEach(function (k) { o.push('<option value="' + k + '"' + (cur === k ? " selected" : "") + ">" + esc(bLabel(k)) + "에서 출발</option>"); });
-    return '<div class="origin-row"><label for="originSel">출발지</label><select id="originSel">' + o.join("") + "</select></div>";
-  }
-
   function busTripHtml(t, p) {
     var s = statusOf(t.slack), tr = t.trip;
     return '<div class="trip' + (t.mine ? " mine" : "") + '"><span class="dep">' + fmt(t.dep) + '</span><span class="info"><b>' + esc(tr.place) + "</b><br><span>도림 " + fmt(t.dep + tr.eta) + " → 강의실 " + fmt(t.arr) + "</span></span>" +
@@ -328,7 +318,6 @@
       h.push('<div class="walk-grid"><div><small>도보</small><b>' + p.walk + '</b>분</div><div><small>층 이동</small><b>' + p.inside + '</b>분</div><div><small>지금 출발하면</small><b>' + fmt(p.arr) + "</b></div></div>");
       h.push('<p class="tip">' + (p.slack >= 0 ? "지금 출발하면 <b>" + slackText(p.slack) + "</b>. " : "<b>지금 출발해도 " + slackText(p.slack) + "</b>. ") + '늦어도 <b class="num">' + fmt(p.leaveBy) + "</b>에는 출발하세요.</p>");
     }
-    h.push(originOptions(ctx));
     h.push('<div class="btn-row"><a class="btn blue" href="#route">강의실까지 길 안내</a></div>');
     h.push('<div class="meta"><span>' + esc(BUS_BASIS) + "</span></div></article>");
 
@@ -353,7 +342,6 @@
       h.push("</article>");
     }
     v.innerHTML = h.join("");
-    el("originSel").addEventListener("change", function (e) { state.settings.loc = e.target.value; state.arrived = null; saveSettings(); render(); });
   }
 
   /* =========================================================
@@ -642,7 +630,7 @@
   el("presets").addEventListener("click", function (e) {
     var b = e.target.closest("[data-preset]"); if (!b) return;
     var p = PRESETS[parseInt(b.getAttribute("data-preset"), 10)];
-    state.settings.loc = "auto"; setDemo(p.day, p.min);
+    setDemo(p.day, p.min);
     el("timePanel").hidden = true; el("clockBtn").setAttribute("aria-expanded", "false");
     if (state.tab !== "today") location.hash = "today";
   });

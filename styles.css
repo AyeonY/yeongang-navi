@@ -159,8 +159,6 @@ button, input, select { font: inherit; color: inherit; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; } .btn-row .btn { flex: 1 1 auto; }
 
 .meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--muted); }
-.origin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
-.origin-row select { border: 1px solid var(--line); border-radius: 10px; background: var(--glass-strong); padding: 6px 8px; max-width: 100%; }
 
 .rest-row { display: grid; grid-template-columns: 70px 1fr; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--glass-line); }
 .rest-row .t { font-family: var(--font-display); font-size: 14px; line-height: 1.3; }
