@@ -220,9 +220,13 @@ html.big .sec-head h3 { font-size: 17px; }
 /* 통학버스 */
 .route-card { padding: 14px; border-radius: 18px; background: var(--glass-strong); border: 1px solid var(--glass-line); display: grid; gap: 6px; }
 .route-card.mine { background: var(--peri-soft); border-color: var(--peri); }
-.route-card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.route-card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .route-card .top b { font-size: 15px; }
 .route-card .time { font-family: var(--font-display); font-size: 24px; font-weight: 500; }
+.route-card .time-pick { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.route-card .top b { min-width: 0; }
+.mini.pick { color: var(--blue); font-weight: 700; border-color: var(--blue); min-height: 32px; }
+.route-card .tag.blue { white-space: nowrap; }
 .route-card .stops { font-size: 13px; color: var(--muted); }
 .route-card details summary { cursor: pointer; color: var(--blue); font-size: 13px; }
 .route-card .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

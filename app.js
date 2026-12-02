@@ -72,7 +72,7 @@
 
   var state = {
     timetable: load("mnu_timetable", null) || withIds(SAMPLE_TIMETABLE),
-    trips: load("mnu_trips_2026_2", null) || JSON.parse(JSON.stringify(TRIPS_DEFAULT)),
+    trips: JSON.parse(JSON.stringify(TRIPS_DEFAULT)),
     settings: Object.assign({ mode: firstMode(), day: 1, min: 470, big: false, loc: "auto", myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
     busArea: null, editingTrip: null, ttDay: "all", busDir: null,
     campus: Object.assign({}, CAMPUS, load("mnu_campus", {})),
@@ -542,19 +542,15 @@
      9. 통학버스
      ========================================================= */
   function tripRow(t, n) {
-    var mine = isMine(t), editing = state.editingTrip === t.id;
+    var mine = isMine(t);
     var past = isWeekday(n.day) && runsOn(t, n.day) && toMin(depOn(t, n.day)) < n.min;
-    var h = '<div class="route-card' + (mine ? " mine" : "") + '"><div class="top"><b>' + esc(t.place) + (t.dir === "out" ? "행" : "") + '</b><span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + "</span></div>" +
-      '<div class="row">' + (mine ? '<span class="tag blue">' + (t.dir === "in" ? "내 승차 지점" : "내 하차 지점") + "</span>" : "") + '<span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") + (t.dir === "in" ? '<span class="tag src">도림까지 약 ' + t.eta + "분(추정)</span>" : "") + (t.edited ? '<span class="tag src">직접 수정</span>' : "") + "</div>" +
-      '<details class="stops"><summary>경유 정류장 ' + t.stops.length + "곳</summary>" + esc(t.stops.join(" → ")) + "</details>";
-    if (editing) {
-      h += '<div class="field-row"><div class="field"><label for="tr-dep">출발 시각</label><input type="time" id="tr-dep" value="' + esc(t.dep) + '"></div>' +
-        (t.dir === "in" ? '<div class="field"><label for="tr-eta">도림까지(분)</label><input type="number" min="5" max="180" id="tr-eta" value="' + t.eta + '"></div>' : "") +
-        '</div><div class="btn-row"><button type="button" class="btn blue sm" data-tsave="' + t.id + '">저장</button><button type="button" class="btn ghost sm" data-tcancel="1">취소</button></div>';
-    } else {
-      h += '<div class="row">' + (!mine ? '<button type="button" class="mini" data-tmine="' + t.id + '">' + (t.dir === "in" ? "여기서 타요" : "여기서 내려요") + "</button>" : "") + '<button type="button" class="mini" data-tedit="' + t.id + '">시각 고치기</button>' + lineLinks(t, true) + "</div>";
-    }
-    return h + "</div>";
+    var pick = mine
+      ? '<span class="tag blue">' + (t.dir === "in" ? "내 승차 지점" : "내 하차 지점") + "</span>"
+      : '<button type="button" class="mini pick" data-tmine="' + t.id + '">' + (t.dir === "in" ? "여기서 타요" : "여기서 내려요") + "</button>";
+    return '<div class="route-card' + (mine ? " mine" : "") + '">' +
+      '<div class="top"><b>' + esc(t.place) + (t.dir === "out" ? "행" : "") + '</b><span class="time-pick"><span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + "</span>" + pick + "</span></div>" +
+      '<div class="row"><span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") + "</div>" +
+      '<details class="stops"><summary>경유 정류장 ' + t.stops.length + "곳</summary>" + esc(t.stops.join(" → ")) + "</details></div>";
   }
 
   function renderBus() {
@@ -566,25 +562,12 @@
         return '<button type="button" data-busdir="' + x[0] + '" aria-pressed="' + (dir === x[0]) + '"><b>' + x[1] + "</b><small>" + x[2] + "</small></button>";
       }).join("") + "</div>");
     h.push('<div class="seg" role="group" aria-label="지역 선택" style="grid-template-columns:repeat(3,1fr)">' + AREAS.map(function (a) { return '<button type="button" data-area="' + a + '" aria-pressed="' + (a === area) + '">' + a + "</button>"; }).join("") + "</div>");
-    h.push('<div class="banner"><b>' + esc(BUS_BASIS) + "</b> · 국립목포대 학생지원과. " + esc(BUS_NOTICE) + "</div>");
-    if (area === state.settings.myArea) h.push('<p class="note">' + (dir === "in" ? "내 승차 지점: <b>" + esc(state.settings.myBoard) : "내 하차 지점: <b>" + esc(state.settings.myDest)) + "</b></p>");
-    else h.push('<p class="note">지금 내 지역은 ' + esc(state.settings.myArea) + "이에요. 아래에서 '여기서 타요'를 누르면 " + esc(area) + "으로 바뀌어요.</p>");
     var list = tripsFor(area, dir);
     h.push('<article class="card glass"><div class="sec-head"><h3>' + (dir === "in" ? "등교 · 도림캠퍼스행" : "하교 · 도림캠퍼스 출발") + "</h3><small>" + list.length + "개 출발</small></div>");
     if (list.length) list.forEach(function (t) { h.push(tripRow(t, n)); });
     else h.push('<p class="tip">' + esc(area) + " " + (dir === "in" ? "등교" : "하교") + " 버스가 없어요.</p>");
     h.push("</article>");
-    h.push('<article class="card glass"><div class="sec-head"><h3>실시간 차량 위치</h3><small>학교 통학버스 시스템</small></div><p class="tip">버스마다 있는 <b>학교 시스템에서 위치 보기</b>를 누르면 학교 통학버스 시스템의 그 노선 위치 화면을 열어요. 처음 열 때 로그인 화면이 나오면 로그인하지 않아도 돼요. 아래쪽 <b>‘차량위치 조회’</b>를 누르고 안내된 노선 이름을 고르면 지도에서 차량 위치를 볼 수 있어요. 운행 중이 아닌 노선은 목록에 나오지 않아요.</p><div class="btn-row"><a class="btn blue" href="' + UNIBUS_LOCATION + '" target="_blank" rel="noopener">운행 중인 차량 보기 ↗</a><a class="btn ghost" href="' + UNIBUS + '#!/line" target="_blank" rel="noopener">전체 노선 및 정거장 ↗</a></div></article>');
-    h.push('<article class="card glass"><div class="sec-head"><h3>다른 교통편</h3><small>시각은 각 운영 기관 확인</small></div>');
-    OTHER_TRANSIT.forEach(function (o) { h.push('<div class="rest-row" style="grid-template-columns:1fr"><span><span class="n">' + esc(o.name) + '</span><br><span class="p">' + esc(o.note) + "</span></span></div>"); });
-    h.push("</article>");
-    h.push('<article class="card glass"><div class="sec-head"><h3>데이터 출처</h3></div><ul class="src-list">' +
-      "<li>통학버스 노선·출발 시각·운행 요일: 국립목포대 학생지원과 「2026학년도 2학기 통학버스 노선표(안)」 (광주권·목포권·해남권 전체)</li>" +
-      "<li>노선 번호·차량 위치·캠퍼스 배치: 국립목포대 통학버스 시스템(mokpo.unibus.kr)의 노선 및 정거장, 차량위치조회 지도</li>" +
-      "<li>건물 코드: 국립목포대 캠퍼스맵 (A09 중앙도서관, A14 학생회관, A60 플라자60, B15 인문대학, B17 교수회관, C30·C31 자연과학대학 등)</li>" +
-      "<li>캠퍼스 주소: 전남 무안군 청계면 영산로 1666</li>" +
-      "<li>추정값: 버스 출발부터 도림캠퍼스 도착까지 시간, 건물 간 도보 시간, 개략도의 거리, 캠퍼스 중심 좌표</li></ul>" +
-      '<button type="button" class="btn danger sm" id="resetTrips">통학버스 데이터 초기화</button></article>');
+    h.push('<p class="note">' + esc(BUS_BASIS) + " · 문의 학생지원과 061-450-2033</p>");
     v.innerHTML = h.join("");
 
     v.querySelectorAll("[data-busdir]").forEach(function (b) { b.addEventListener("click", function () { state.busDir = b.getAttribute("data-busdir"); state.editingTrip = null; renderBus(); }); });
@@ -597,28 +580,12 @@
         saveSettings(); toast(t.dir === "in" ? "승차 지점을 ‘" + t.place + "’로 정했어요." : "하차 지점을 ‘" + t.place + "’로 정했어요."); render();
       });
     });
-    v.querySelectorAll("[data-tedit]").forEach(function (b) { b.addEventListener("click", function () { state.editingTrip = b.getAttribute("data-tedit"); renderBus(); el("tr-dep").focus(); }); });
-    v.querySelectorAll("[data-tcancel]").forEach(function (b) { b.addEventListener("click", function () { state.editingTrip = null; renderBus(); }); });
-    v.querySelectorAll("[data-tsave]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var t = tripById(b.getAttribute("data-tsave")), dep = el("tr-dep").value, etaEl = el("tr-eta");
-        if (!dep) return;
-        var before = JSON.parse(JSON.stringify(state.trips));
-        t.dep = dep; t.fri = null; if (etaEl) { var ev = parseInt(etaEl.value, 10); if (ev >= 5 && ev <= 180) t.eta = ev; }
-        t.edited = true; state.editingTrip = null; saveTrips(); render();
-        toast(t.place + " " + dep + " 버스를 저장했어요.", function () { state.trips = before; saveTrips(); render(); });
-      });
-    });
-    el("resetTrips").addEventListener("click", function () {
-      var before = state.trips; state.trips = JSON.parse(JSON.stringify(TRIPS_DEFAULT)); saveTrips(); render();
-      toast("통학버스 데이터를 노선표 값으로 되돌렸어요.", function () { state.trips = before; saveTrips(); render(); });
-    });
   }
 
   /* =========================================================
      10. 라우팅·이벤트
      ========================================================= */
-  var TABS = ["today", "timetable", "route", "bus"];
+  var TABS = ["today", "route", "timetable", "bus"];
   function readHash() { var t = (location.hash || "").replace("#", ""); return TABS.indexOf(t) >= 0 ? t : "today"; }
   function render() {
     renderTop();
