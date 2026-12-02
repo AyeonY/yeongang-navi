@@ -74,7 +74,7 @@
     timetable: load("mnu_timetable", null) || withIds(SAMPLE_TIMETABLE),
     trips: load("mnu_trips_2026_2", null) || JSON.parse(JSON.stringify(TRIPS_DEFAULT)),
     settings: Object.assign({ mode: firstMode(), day: 1, min: 470, big: false, loc: "auto", myArea: "목포권", myBoard: "옥암주공 승강장", myDest: "남악애시앙승강장", useGeo: false }, load("mnu_settings", {})),
-    busArea: null, editingTrip: null,
+    busArea: null, editingTrip: null, ttDay: "all", busDir: null,
     campus: Object.assign({}, CAMPUS, load("mnu_campus", {})),
     geo: { status: "idle", dist: null },
     tab: "today", stepsDone: {}, arrived: null, editingId: null, editingRoute: null
@@ -475,11 +475,18 @@
   }
 
   function renderTimetable() {
-    var v = el("view-timetable"), n = now(), h = ['<h2 class="view-title">내 시간표</h2>'];
-    if (state.editingId !== null) h.push(classForm(state.editingId === "new" ? null : state.timetable.filter(function (c) { return c.id === state.editingId; })[0]));
-    else h.push('<button type="button" class="btn blue" id="addClass">+ 수업 추가</button>');
+    var v = el("view-timetable"), n = now(), sel = state.ttDay, h = ['<h2 class="view-title">내 시간표</h2>'];
+    // 상단 메뉴: 전체 / 월~금
+    h.push('<div class="seg subtabs" role="group" aria-label="요일 선택" style="grid-template-columns:repeat(6,1fr)">' +
+      ["all", 1, 2, 3, 4, 5].map(function (d) {
+        var label = d === "all" ? "전체" : DAYS[d], on = String(sel) === String(d), cnt = d === "all" ? state.timetable.length : classesOn(d).length;
+        return '<button type="button" data-ttday="' + d + '" aria-pressed="' + on + '" aria-label="' + (d === "all" ? "전체" : DAYS[d] + "요일") + " 수업 " + cnt + "개" + (d === n.day ? ", 오늘" : "") + '">' + label + (d === n.day ? '<span class="today-dot" aria-hidden="true"></span>' : "") + "</button>";
+      }).join("") + "</div>");
+    if (state.editingId !== null) h.push(classForm(state.editingId === "new" ? (sel === "all" ? null : { name: "", day: sel, start: "09:00", end: "10:15", bld: "ENG", room: "", memo: "" }) : state.timetable.filter(function (c) { return c.id === state.editingId; })[0]));
+    else h.push('<button type="button" class="btn blue" id="addClass">+ ' + (sel === "all" ? "" : DAYS[sel] + "요일 ") + "수업 추가</button>");
     if (!state.timetable.length) h.push('<div class="card glass empty">등록된 수업이 없어요.</div>');
-    [1, 2, 3, 4, 5].forEach(function (d) {
+    else if (sel !== "all" && !classesOn(sel).length) h.push('<div class="card glass empty">' + DAYS[sel] + "요일에는 수업이 없어요.</div>");
+    (sel === "all" ? [1, 2, 3, 4, 5] : [sel]).forEach(function (d) {
       var list = classesOn(d); if (!list.length) return;
       h.push('<div class="day"><h3>' + DAYS[d] + "요일" + (d === n.day ? " · 오늘" : "") + "</h3>");
       list.forEach(function (c) {
@@ -490,6 +497,9 @@
     h.push('<button type="button" class="btn danger" id="resetTT">예시 시간표로 되돌리기</button>');
     v.innerHTML = h.join("");
 
+    v.querySelectorAll("[data-ttday]").forEach(function (b) {
+      b.addEventListener("click", function () { var d = b.getAttribute("data-ttday"); state.ttDay = d === "all" ? "all" : parseInt(d, 10); state.editingId = null; renderTimetable(); });
+    });
     if (el("addClass")) el("addClass").addEventListener("click", function () { state.editingId = "new"; renderTimetable(); el("f-name").focus(); });
     v.querySelectorAll("[data-edit]").forEach(function (b) { b.addEventListener("click", function () { state.editingId = b.getAttribute("data-edit"); renderTimetable(); el("f-name").focus(); }); });
     v.querySelectorAll("[data-del]").forEach(function (b) {
@@ -549,14 +559,20 @@
 
   function renderBus() {
     var v = el("view-bus"), n = now(), area = state.busArea || state.settings.myArea, h = ['<h2 class="view-title">통학버스</h2>'];
+    // 상단 메뉴: 등교 / 하교 (처음에는 오전이면 등교, 정오부터 하교)
+    var dir = state.busDir || (n.min >= 720 ? "out" : "in");
+    h.push('<div class="seg subtabs big-seg" role="group" aria-label="등교·하교 선택">' +
+      [["in", "등교", "도림캠퍼스행"], ["out", "하교", "도림캠퍼스 출발"]].map(function (x) {
+        return '<button type="button" data-busdir="' + x[0] + '" aria-pressed="' + (dir === x[0]) + '"><b>' + x[1] + "</b><small>" + x[2] + "</small></button>";
+      }).join("") + "</div>");
     h.push('<div class="seg" role="group" aria-label="지역 선택" style="grid-template-columns:repeat(3,1fr)">' + AREAS.map(function (a) { return '<button type="button" data-area="' + a + '" aria-pressed="' + (a === area) + '">' + a + "</button>"; }).join("") + "</div>");
     h.push('<div class="banner"><b>' + esc(BUS_BASIS) + "</b> · 국립목포대 학생지원과. " + esc(BUS_NOTICE) + "</div>");
-    if (area === state.settings.myArea) h.push('<p class="note">내 승차 지점: <b>' + esc(state.settings.myBoard) + "</b> · 내 하차 지점: <b>" + esc(state.settings.myDest) + "</b></p>");
+    if (area === state.settings.myArea) h.push('<p class="note">' + (dir === "in" ? "내 승차 지점: <b>" + esc(state.settings.myBoard) : "내 하차 지점: <b>" + esc(state.settings.myDest)) + "</b></p>");
     else h.push('<p class="note">지금 내 지역은 ' + esc(state.settings.myArea) + "이에요. 아래에서 '여기서 타요'를 누르면 " + esc(area) + "으로 바뀌어요.</p>");
-    h.push('<article class="card glass"><div class="sec-head"><h3>등교 · 도림캠퍼스행</h3><small>' + tripsFor(area, "in").length + "개 출발</small></div>");
-    tripsFor(area, "in").forEach(function (t) { h.push(tripRow(t, n)); });
-    h.push('</article><article class="card glass"><div class="sec-head"><h3>하교 · 도림캠퍼스 출발</h3><small>' + tripsFor(area, "out").length + "개 출발</small></div>");
-    tripsFor(area, "out").forEach(function (t) { h.push(tripRow(t, n)); });
+    var list = tripsFor(area, dir);
+    h.push('<article class="card glass"><div class="sec-head"><h3>' + (dir === "in" ? "등교 · 도림캠퍼스행" : "하교 · 도림캠퍼스 출발") + "</h3><small>" + list.length + "개 출발</small></div>");
+    if (list.length) list.forEach(function (t) { h.push(tripRow(t, n)); });
+    else h.push('<p class="tip">' + esc(area) + " " + (dir === "in" ? "등교" : "하교") + " 버스가 없어요.</p>");
     h.push("</article>");
     h.push('<article class="card glass"><div class="sec-head"><h3>실시간 차량 위치</h3><small>학교 통학버스 시스템</small></div><p class="tip">버스마다 있는 <b>학교 시스템에서 위치 보기</b>를 누르면 학교 통학버스 시스템의 그 노선 위치 화면을 열어요. 처음 열 때 로그인 화면이 나오면 로그인하지 않아도 돼요. 아래쪽 <b>‘차량위치 조회’</b>를 누르고 안내된 노선 이름을 고르면 지도에서 차량 위치를 볼 수 있어요. 운행 중이 아닌 노선은 목록에 나오지 않아요.</p><div class="btn-row"><a class="btn blue" href="' + UNIBUS_LOCATION + '" target="_blank" rel="noopener">운행 중인 차량 보기 ↗</a><a class="btn ghost" href="' + UNIBUS + '#!/line" target="_blank" rel="noopener">전체 노선 및 정거장 ↗</a></div></article>');
     h.push('<article class="card glass"><div class="sec-head"><h3>다른 교통편</h3><small>시각은 각 운영 기관 확인</small></div>');
@@ -571,6 +587,7 @@
       '<button type="button" class="btn danger sm" id="resetTrips">통학버스 데이터 초기화</button></article>');
     v.innerHTML = h.join("");
 
+    v.querySelectorAll("[data-busdir]").forEach(function (b) { b.addEventListener("click", function () { state.busDir = b.getAttribute("data-busdir"); state.editingTrip = null; renderBus(); }); });
     v.querySelectorAll("[data-area]").forEach(function (b) { b.addEventListener("click", function () { state.busArea = b.getAttribute("data-area"); state.editingTrip = null; renderBus(); }); });
     v.querySelectorAll("[data-tmine]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -601,7 +618,7 @@
   /* =========================================================
      10. 라우팅·이벤트
      ========================================================= */
-  var TABS = ["today", "route", "timetable", "bus"];
+  var TABS = ["today", "timetable", "route", "bus"];
   function readHash() { var t = (location.hash || "").replace("#", ""); return TABS.indexOf(t) >= 0 ? t : "today"; }
   function render() {
     renderTop();
