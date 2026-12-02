@@ -43,16 +43,29 @@
     { name: "금호 고속버스 목포↔광주", note: "도림캠퍼스를 경유해요." }
   ];
 
+  // 예시 시간표: 컴퓨터공학과 2~3학년 기준
   var SAMPLE_TIMETABLE = [
     { name: "웹프로그래밍", day: 1, start: "09:00", end: "10:15", bld: "ENG", room: "302", memo: "" },
-    { name: "통계학", day: 1, start: "10:30", end: "11:45", bld: "C30", room: "105", memo: "" },
-    { name: "글쓰기와 표현", day: 1, start: "13:30", end: "14:45", bld: "B15", room: "201", memo: "" },
-    { name: "HCI 개론", day: 2, start: "10:30", end: "11:45", bld: "ENG", room: "508", memo: "" },
+    { name: "확률과 통계", day: 1, start: "10:30", end: "11:45", bld: "C30", room: "105", memo: "" },
+    { name: "자료구조", day: 1, start: "13:30", end: "14:45", bld: "ENG", room: "405", memo: "" },
+    { name: "운영체제", day: 2, start: "09:00", end: "10:15", bld: "ENG", room: "506", memo: "" },
+    { name: "선형대수", day: 2, start: "10:30", end: "11:45", bld: "C31", room: "204", memo: "" },
+    { name: "데이터베이스", day: 2, start: "13:30", end: "14:45", bld: "ENG", room: "301", memo: "" },
+    { name: "컴퓨터네트워크", day: 2, start: "15:00", end: "16:15", bld: "ENG", room: "508", memo: "" },
     { name: "웹프로그래밍", day: 3, start: "09:00", end: "10:15", bld: "ENG", room: "302", memo: "" },
-    { name: "통계학", day: 3, start: "10:30", end: "11:45", bld: "C30", room: "105", memo: "" },
-    { name: "캡스톤디자인", day: 4, start: "13:00", end: "15:45", bld: "ENG", room: "407", memo: "" },
-    { name: "경영학원론", day: 5, start: "09:00", end: "10:15", bld: "A08", room: "210", memo: "" }
+    { name: "확률과 통계", day: 3, start: "10:30", end: "11:45", bld: "C30", room: "105", memo: "" },
+    { name: "자료구조", day: 3, start: "13:30", end: "14:45", bld: "ENG", room: "405", memo: "" },
+    { name: "운영체제", day: 4, start: "09:00", end: "10:15", bld: "ENG", room: "506", memo: "" },
+    { name: "선형대수", day: 4, start: "10:30", end: "11:45", bld: "C31", room: "204", memo: "" },
+    { name: "데이터베이스", day: 4, start: "13:30", end: "14:45", bld: "ENG", room: "301", memo: "" },
+    { name: "컴퓨터네트워크", day: 4, start: "15:00", end: "16:15", bld: "ENG", room: "508", memo: "" },
+    { name: "알고리즘", day: 5, start: "09:00", end: "10:15", bld: "ENG", room: "404", memo: "" },
+    { name: "인공지능", day: 5, start: "10:30", end: "11:45", bld: "ENG", room: "507", memo: "" },
+    { name: "캡스톤디자인", day: 5, start: "13:00", end: "15:45", bld: "ENG", room: "407", memo: "" }
   ];
+  var SAMPLE_VER = 2;
+  // 예전 예시 시간표 과목명. 저장된 시간표가 이 과목들로만 돼 있으면 새 예시로 바꿈
+  var OLD_SAMPLE_NAMES = ["UX/UI 디자인", "웹프로그래밍", "통계학", "글쓰기와 표현", "HCI 개론", "캡스톤디자인", "경영학원론"];
 
   var PRESETS = [
     { label: "월 07:50 등교 준비", day: 1, min: 470 },
@@ -80,8 +93,11 @@
     tab: "today", stepsDone: {}, arrived: null, editingId: null, editingRoute: null
   };
   function saveSettings() { save("mnu_settings", state.settings); }
-  // 예전 예시 과목명(UX/UI 디자인)이 저장돼 있으면 새 예시 과목명으로 바꿈
-  state.timetable.forEach(function (c) { if (c.name === "UX/UI 디자인") c.name = "웹프로그래밍"; });
+  // 예전 예시 시간표를 그대로 쓰고 있으면 새 예시 시간표로 바꿈(직접 넣은 과목이 있으면 그대로 둠)
+  if (load("mnu_sample_v", 1) < SAMPLE_VER) {
+    if (state.timetable.every(function (c) { return OLD_SAMPLE_NAMES.indexOf(c.name) >= 0; })) { state.timetable = withIds(SAMPLE_TIMETABLE); save("mnu_timetable", state.timetable); }
+    save("mnu_sample_v", SAMPLE_VER);
+  }
 
   /* =========================================================
      3. 유틸
