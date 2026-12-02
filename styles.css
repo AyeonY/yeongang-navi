@@ -223,7 +223,7 @@ html.big .sec-head h3 { font-size: 17px; }
 .route-card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .route-card .top b { font-size: 15px; }
 .route-card .time { font-family: var(--font-display); font-size: 24px; font-weight: 500; }
-.route-card .time-pick { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.route-card .pick-slot { margin-left: auto; }
 .route-card .top b { min-width: 0; }
 .mini.pick { color: var(--blue); font-weight: 700; border-color: var(--blue); min-height: 32px; }
 .route-card .tag.blue { white-space: nowrap; }

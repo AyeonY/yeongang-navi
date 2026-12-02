@@ -548,8 +548,8 @@
       ? '<span class="tag blue">' + (t.dir === "in" ? "내 승차 지점" : "내 하차 지점") + "</span>"
       : '<button type="button" class="mini pick" data-tmine="' + t.id + '">' + (t.dir === "in" ? "여기서 타요" : "여기서 내려요") + "</button>";
     return '<div class="route-card' + (mine ? " mine" : "") + '">' +
-      '<div class="top"><b>' + esc(t.place) + (t.dir === "out" ? "행" : "") + '</b><span class="time-pick"><span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + "</span>" + pick + "</span></div>" +
-      '<div class="row"><span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") + "</div>" +
+      '<div class="top"><b>' + esc(t.place) + (t.dir === "out" ? "행" : "") + '</b><span class="time"' + (past ? ' style="opacity:.45"' : "") + ">" + esc(t.dep) + "</span></div>" +
+      '<div class="row"><span class="tag">' + esc(daysLabel(t)) + "</span>" + (t.n > 1 ? '<span class="tag">' + t.n + "대</span>" : "") + (t.note ? '<span class="tag">' + esc(t.note) + "</span>" : "") + '<span class="pick-slot">' + pick + "</span></div>" +
       '<details class="stops"><summary>경유 정류장 ' + t.stops.length + "곳</summary>" + esc(t.stops.join(" → ")) + "</details></div>";
   }
 
